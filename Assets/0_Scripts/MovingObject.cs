@@ -11,6 +11,7 @@ public abstract class MovingObject : MonoBehaviour
     [SerializeField] protected float knockbackForceX = 4f;
     [SerializeField] protected float knockbackForceY = 6f;
     [SerializeField] protected float knockbackDuration = 0.15f;
+    [SerializeField] protected float controlDisableDuration = 0.5f;
     [SerializeField] protected float invincibilityDuration = 1f;
     [SerializeField, Range(0f, 1f)] protected float invincibleAlpha = 0.5f;
     [SerializeField, Range(0f, 1f)] protected float deadAlpha = 0.5f;
@@ -22,6 +23,8 @@ public abstract class MovingObject : MonoBehaviour
     protected bool isDead;
     protected bool isInvincible;
     protected bool isKnockedBack;
+    protected bool isKnockbackIgnored;
+    protected bool isControlDisabled;
 
     protected Rigidbody2D rb;
     protected Collider2D col;
@@ -156,7 +159,13 @@ public abstract class MovingObject : MonoBehaviour
         }
 
         healthBar.UpdateHealth(currentHealth);
-        StartCoroutine(KnockbackCoroutine(damageSourcePosition));
+
+        if (!isKnockbackIgnored)
+        {
+            StartCoroutine(KnockbackCoroutine(damageSourcePosition));
+        }
+
+        StartCoroutine(ControlDisableCoroutine());
         StartCoroutine(InvincibilityCoroutine());
     }
 
@@ -168,9 +177,28 @@ public abstract class MovingObject : MonoBehaviour
         float directionX = offsetX > 0f ? 1f : (offsetX < 0f ? -1f : -facingDirection);
         rb.linearVelocity = new Vector2(directionX * knockbackForceX, knockbackForceY);
 
-        yield return new WaitForSeconds(knockbackDuration);
+        float elapsed = 0f;
+
+        while (elapsed < knockbackDuration)
+        {
+            if (!isKnockbackIgnored)
+            {
+                elapsed += Time.deltaTime;
+            }
+
+            yield return null;
+        }
 
         isKnockedBack = false;
+    }
+
+    private IEnumerator ControlDisableCoroutine()
+    {
+        isControlDisabled = true;
+
+        yield return new WaitForSeconds(controlDisableDuration);
+
+        isControlDisabled = false;
     }
 
     private IEnumerator InvincibilityCoroutine()

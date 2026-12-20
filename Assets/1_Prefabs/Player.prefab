@@ -163,6 +163,9 @@ MonoBehaviour:
   decelerationTime: 0.1
   pressFriction: 0
   releaseFriction: 10
+  attackPrefab: {fileID: 7829150141778276576, guid: c054d5f33e40f2341971c8f147d80fe8, type: 3}
+  attackCooldown: 1
+  attackSpawnOffset: {x: 0, y: 0}
 --- !u!61 &2552939783102983983
 BoxCollider2D:
   m_ObjectHideFlags: 0

@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -15,12 +16,18 @@ public class Player : MovingObject
     [SerializeField, Range(0.01f, 0.2f)] private float decelerationTime = 0.1f;
     [SerializeField] private float pressFriction = 0f;
     [SerializeField] private float releaseFriction = 10f;
+    [SerializeField] private GameObject attackPrefab;
+    [SerializeField] private float attackCooldown = 1f;
+    [SerializeField] private float attackDuration = 0.3f;
+    [SerializeField] private Vector2 attackSpawnOffset;
 
     private float horizontalInput;
     private float coyoteTimer;
+    private float attackCooldownTimer;
     private bool isGrounded;
     private bool jumpRequested;
     private bool jumpCutRequested;
+    private bool isAttacking;
 
     protected override void OnCollisionEnter2D(Collision2D collision)
     {
@@ -69,6 +76,24 @@ public class Player : MovingObject
             return;
         }
 
+        if (attackCooldownTimer > 0f)
+        {
+            attackCooldownTimer -= Time.deltaTime;
+        }
+
+        if (isAttacking)
+        {
+            return;
+        }
+
+        if (isControlDisabled)
+        {
+            horizontalInput = 0f;
+            jumpRequested = false;
+            jumpCutRequested = false;
+            return;
+        }
+
         horizontalInput = 0f;
 
         if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
@@ -90,16 +115,71 @@ public class Player : MovingObject
         {
             jumpCutRequested = true;
         }
+
+        if (Keyboard.current.jKey.wasPressedThisFrame && attackCooldownTimer <= 0f)
+        {
+            SpawnAttack();
+            attackCooldownTimer = attackCooldown;
+            StartCoroutine(AttackFreezeCoroutine());
+        }
+    }
+
+    private void SpawnAttack()
+    {
+        Vector3 spawnPosition = new Vector3(
+            transform.position.x + attackSpawnOffset.x * facingDirection,
+            transform.position.y + attackSpawnOffset.y,
+            transform.position.z
+        );
+        GameObject attackObject = Instantiate(attackPrefab, spawnPosition, Quaternion.identity);
+        attackObject.GetComponent<AttackObject>().SetDirection(facingDirection);
+    }
+
+    private IEnumerator AttackFreezeCoroutine()
+    {
+        isAttacking = true;
+        isKnockbackIgnored = true;
+
+        Vector3 savedPosition = transform.position;
+        Vector2 savedVelocity = rb.linearVelocity;
+        float savedGravityScale = rb.gravityScale;
+        RigidbodyConstraints2D savedConstraints = rb.constraints;
+
+        horizontalInput = 0f;
+        jumpRequested = false;
+        jumpCutRequested = false;
+
+        rb.linearVelocity = Vector2.zero;
+        rb.gravityScale = 0f;
+        rb.constraints = RigidbodyConstraints2D.FreezeAll;
+
+        yield return new WaitForSeconds(attackDuration);
+
+        rb.constraints = savedConstraints;
+        rb.gravityScale = savedGravityScale;
+        transform.position = savedPosition;
+        rb.position = savedPosition;
+        rb.linearVelocity = savedVelocity;
+
+        isKnockbackIgnored = false;
+        isAttacking = false;
     }
 
     private void FixedUpdate()
     {
-        if (isDead)
+        if (isDead || isAttacking)
         {
             return;
         }
 
         CheckGround();
+
+        if (isControlDisabled)
+        {
+            horizontalInput = 0f;
+            jumpRequested = false;
+            jumpCutRequested = false;
+        }
 
         if (!isKnockedBack)
         {

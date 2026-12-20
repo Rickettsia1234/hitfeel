@@ -17,7 +17,6 @@ public class Enemy : MovingObject
     [SerializeField] private float patrolWaitDuration = 1.5f;
     [SerializeField] private float edgeCheckOffsetX = 0.1f;
     [SerializeField] private float edgeCheckDistance = 0.3f;
-    [SerializeField] private float trapCheckDistance = 0.3f;
 
     private Player targetPlayer;
     private bool isGrounded;
@@ -92,23 +91,26 @@ public class Enemy : MovingObject
         {
             float horizontalInput = 0f;
 
-            if (!targetPlayer.IsDead && IsPlayerInRange())
+            if (!isControlDisabled)
             {
-                float offsetX = targetPlayer.transform.position.x - transform.position.x;
-
-                if (Mathf.Abs(offsetX) > chaseStopDistance)
+                if (!targetPlayer.IsDead && IsPlayerInRange())
                 {
-                    horizontalInput = offsetX > 0f ? 1f : -1f;
-                }
+                    float offsetX = targetPlayer.transform.position.x - transform.position.x;
 
-                if (targetPlayer.Col.bounds.center.y > col.bounds.center.y + jumpTriggerHeight)
-                {
-                    shouldJump = true;
+                    if (Mathf.Abs(offsetX) > chaseStopDistance)
+                    {
+                        horizontalInput = offsetX > 0f ? 1f : -1f;
+                    }
+
+                    if (targetPlayer.Col.bounds.center.y > col.bounds.center.y + jumpTriggerHeight)
+                    {
+                        shouldJump = true;
+                    }
                 }
-            }
-            else
-            {
-                horizontalInput = UpdatePatrol();
+                else
+                {
+                    horizontalInput = UpdatePatrol();
+                }
             }
 
             Move(horizontalInput);
@@ -141,7 +143,7 @@ public class Enemy : MovingObject
 
         if (isPatrollingMove)
         {
-            if (patrolTimer <= 0f || (isGrounded && !HasGroundAhead(patrolDirection)) || HasTrapAhead(patrolDirection))
+            if (patrolTimer <= 0f || (isGrounded && !HasGroundAhead(patrolDirection)))
             {
                 isPatrollingMove = false;
                 patrolTimer = patrolWaitDuration;
@@ -168,16 +170,6 @@ public class Enemy : MovingObject
             col.bounds.min.y + 0.05f
         );
         return Physics2D.Raycast(origin, Vector2.down, edgeCheckDistance, groundLayer).collider != null;
-    }
-
-    private bool HasTrapAhead(int direction)
-    {
-        Vector2 boxCenter = new Vector2(
-            col.bounds.center.x + direction * (col.bounds.extents.x + trapCheckDistance * 0.5f),
-            col.bounds.center.y
-        );
-        Vector2 boxSize = new Vector2(trapCheckDistance, col.bounds.size.y * 0.9f);
-        return Physics2D.OverlapBox(boxCenter, boxSize, 0f, trapLayer) != null;
     }
 
     private void ApplyGravity()
