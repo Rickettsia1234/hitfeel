@@ -19,6 +19,7 @@ public class Enemy : MovingObject
     [SerializeField] private float edgeCheckDistance = 0.3f;
 
     private Player targetPlayer;
+    private KillEffectController killEffectController;
     private bool isGrounded;
     private bool isPatrollingMove = true;
     private float patrolTimer;
@@ -29,6 +30,7 @@ public class Enemy : MovingObject
     {
         base.Awake();
         targetPlayer = FindFirstObjectByType<Player>();
+        killEffectController = FindFirstObjectByType<KillEffectController>();
         patrolTimer = patrolMoveDuration;
     }
 
@@ -195,5 +197,28 @@ public class Enemy : MovingObject
         }
 
         rb.linearVelocity = new Vector2(rb.linearVelocity.x, nextSpeedY);
+    }
+
+    protected override void Die()
+    {
+        Vector3 enemyCenter = col.bounds.center;
+
+        isDead = true;
+        StopAllCoroutines();
+        col.enabled = false;
+        rb.linearVelocity = Vector2.zero;
+        rb.simulated = false;
+
+        killEffectController.Play(targetPlayer, this, enemyCenter);
+    }
+
+    public void FinishDie()
+    {
+        Destroy(healthBar.gameObject);
+        healthBar = null;
+
+        Color color = spriteRenderer.color;
+        color.a = deadAlpha;
+        spriteRenderer.color = color;
     }
 }

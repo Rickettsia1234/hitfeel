@@ -37,6 +37,8 @@ public abstract class MovingObject : MonoBehaviour
     public int FacingDirection => facingDirection;
     public bool IsDead => isDead;
     public Collider2D Col => col;
+    public SpriteRenderer SpriteRenderer => spriteRenderer;
+    public Animator Animator => animator;
 
     protected virtual void Awake()
     {
@@ -49,8 +51,8 @@ public abstract class MovingObject : MonoBehaviour
         rb.freezeRotation = true;
         currentHealth = maxHealth;
 
-        Canvas canvas = FindFirstObjectByType<Canvas>();
-        healthBar = Instantiate(healthBarPrefab, canvas.transform);
+        Transform healthBarRoot = FindFirstObjectByType<KillEffectController>().HealthBarRoot;
+        healthBar = Instantiate(healthBarPrefab, healthBarRoot);
         healthBar.Initialize(col, Mathf.RoundToInt(maxHealth), healthBarOffsetY);
         healthBar.UpdateHealth(currentHealth);
     }

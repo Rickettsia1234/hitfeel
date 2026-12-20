@@ -28,6 +28,18 @@ public class Player : MovingObject
     private bool jumpRequested;
     private bool jumpCutRequested;
     private bool isAttacking;
+    private bool isInKillEffect;
+
+    private Coroutine attackFreezeCoroutine;
+    private Vector3 savedPosition;
+    private Vector2 savedVelocity;
+    private float savedGravityScale;
+    private RigidbodyConstraints2D savedConstraints;
+
+    private Vector3 killEffectSavedPosition;
+    private Vector3 killEffectSavedScale;
+    private Vector2 killEffectSavedVelocity;
+    private bool killEffectSavedSimulated;
 
     protected override void OnCollisionEnter2D(Collision2D collision)
     {
@@ -69,9 +81,51 @@ public class Player : MovingObject
         }
     }
 
+    public void EnterKillEffect()
+    {
+        isInKillEffect = true;
+
+        if (isAttacking)
+        {
+            StopCoroutine(attackFreezeCoroutine);
+            attackFreezeCoroutine = null;
+            rb.constraints = savedConstraints;
+            rb.gravityScale = savedGravityScale;
+            transform.position = savedPosition;
+            rb.position = savedPosition;
+            rb.linearVelocity = savedVelocity;
+            isKnockbackIgnored = false;
+            isAttacking = false;
+            killEffectSavedVelocity = savedVelocity;
+        }
+        else
+        {
+            killEffectSavedVelocity = rb.linearVelocity;
+        }
+
+        killEffectSavedPosition = transform.position;
+        killEffectSavedScale = transform.localScale;
+        killEffectSavedSimulated = rb.simulated;
+
+        horizontalInput = 0f;
+        jumpRequested = false;
+        jumpCutRequested = false;
+        rb.simulated = false;
+    }
+
+    public void ExitKillEffect()
+    {
+        transform.position = killEffectSavedPosition;
+        transform.localScale = killEffectSavedScale;
+        rb.position = killEffectSavedPosition;
+        rb.linearVelocity = killEffectSavedVelocity;
+        rb.simulated = killEffectSavedSimulated;
+        isInKillEffect = false;
+    }
+
     private void Update()
     {
-        if (isDead)
+        if (isDead || isInKillEffect)
         {
             return;
         }
@@ -120,7 +174,7 @@ public class Player : MovingObject
         {
             SpawnAttack();
             attackCooldownTimer = attackCooldown;
-            StartCoroutine(AttackFreezeCoroutine());
+            attackFreezeCoroutine = StartCoroutine(AttackFreezeCoroutine());
         }
     }
 
@@ -140,10 +194,10 @@ public class Player : MovingObject
         isAttacking = true;
         isKnockbackIgnored = true;
 
-        Vector3 savedPosition = transform.position;
-        Vector2 savedVelocity = rb.linearVelocity;
-        float savedGravityScale = rb.gravityScale;
-        RigidbodyConstraints2D savedConstraints = rb.constraints;
+        savedPosition = transform.position;
+        savedVelocity = rb.linearVelocity;
+        savedGravityScale = rb.gravityScale;
+        savedConstraints = rb.constraints;
 
         horizontalInput = 0f;
         jumpRequested = false;
@@ -163,11 +217,12 @@ public class Player : MovingObject
 
         isKnockbackIgnored = false;
         isAttacking = false;
+        attackFreezeCoroutine = null;
     }
 
     private void FixedUpdate()
     {
-        if (isDead || isAttacking)
+        if (isDead || isAttacking || isInKillEffect)
         {
             return;
         }
