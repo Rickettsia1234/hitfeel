@@ -137,6 +137,16 @@ MonoBehaviour:
   maxHealth: 3
   healthBarPrefab: {fileID: 3885954300023706916, guid: 137fcd542b3fd7448a59335b175d32aa, type: 3}
   healthBarOffsetY: 0.2
+  knockbackForceX: 4
+  knockbackForceY: 6
+  knockbackDuration: 0.15
+  invincibilityDuration: 1
+  invincibleAlpha: 0.5
+  deadAlpha: 0.5
+  contactDamage: 1
+  trapLayer:
+    serializedVersion: 2
+    m_Bits: 256
   jumpForce: 12
   jumpCutMultiplier: 0.5
   coyoteTime: 0.15
@@ -147,6 +157,9 @@ MonoBehaviour:
   groundLayer:
     serializedVersion: 2
     m_Bits: 64
+  enemyLayer:
+    serializedVersion: 2
+    m_Bits: 128
   decelerationTime: 0.1
   pressFriction: 0
   releaseFriction: 10

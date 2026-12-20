@@ -15,13 +15,13 @@ public abstract class MovingObject : MonoBehaviour
     [SerializeField, Range(0f, 1f)] protected float invincibleAlpha = 0.5f;
     [SerializeField, Range(0f, 1f)] protected float deadAlpha = 0.5f;
     [SerializeField] protected float contactDamage = 1f;
+    [SerializeField] protected LayerMask trapLayer;
 
     protected float currentHealth;
     protected int facingDirection = 1;
     protected bool isDead;
     protected bool isInvincible;
     protected bool isKnockedBack;
-    protected int enemyLayer;
 
     protected Rigidbody2D rb;
     protected Collider2D col;
@@ -33,6 +33,7 @@ public abstract class MovingObject : MonoBehaviour
     public float MaxHealth => maxHealth;
     public int FacingDirection => facingDirection;
     public bool IsDead => isDead;
+    public Collider2D Col => col;
 
     protected virtual void Awake()
     {
@@ -44,7 +45,6 @@ public abstract class MovingObject : MonoBehaviour
         rb.bodyType = RigidbodyType2D.Dynamic;
         rb.freezeRotation = true;
         currentHealth = maxHealth;
-        enemyLayer = LayerMask.NameToLayer("Enemy");
 
         Canvas canvas = FindFirstObjectByType<Canvas>();
         healthBar = Instantiate(healthBarPrefab, canvas.transform);
@@ -75,39 +75,43 @@ public abstract class MovingObject : MonoBehaviour
 
     protected virtual void OnCollisionEnter2D(Collision2D collision)
     {
-        HandleEnemyLayerCollision(collision);
-    }
-
-    protected virtual void OnCollisionStay2D(Collision2D collision)
-    {
-        HandleEnemyLayerCollision(collision);
+        HandleTrapLayerCollision(collision);
     }
 
     protected virtual void OnTriggerEnter2D(Collider2D other)
     {
-        HandleEnemyLayerTrigger(other);
+        HandleTrapLayerTrigger(other);
     }
 
-    protected virtual void OnTriggerStay2D(Collider2D other)
+    protected bool IsInLayerMask(int layer, LayerMask layerMask)
     {
-        HandleEnemyLayerTrigger(other);
+        return (layerMask.value & (1 << layer)) != 0;
     }
 
-    private void HandleEnemyLayerCollision(Collision2D collision)
+    private void HandleTrapLayerCollision(Collision2D collision)
     {
-        if (collision.gameObject.layer == enemyLayer)
+        if (IsInLayerMask(collision.gameObject.layer, trapLayer))
         {
-            Vector2 hitPoint = collision.GetContact(0).point;
-            TakeDamage(contactDamage, hitPoint);
+            ContactPoint2D contact = collision.GetContact(0);
+
+            if (contact.normal.y > 0f && contact.normal.y >= Mathf.Abs(contact.normal.x))
+            {
+                TakeDamage(contactDamage, contact.point);
+            }
         }
     }
 
-    private void HandleEnemyLayerTrigger(Collider2D other)
+    private void HandleTrapLayerTrigger(Collider2D other)
     {
-        if (other.gameObject.layer == enemyLayer)
+        if (IsInLayerMask(other.gameObject.layer, trapLayer))
         {
             Vector2 hitPoint = other.ClosestPoint(col.bounds.center);
-            TakeDamage(contactDamage, hitPoint);
+            Vector2 offset = (Vector2)col.bounds.center - hitPoint;
+
+            if (offset.y > 0f && offset.y >= Mathf.Abs(offset.x))
+            {
+                TakeDamage(contactDamage, hitPoint);
+            }
         }
     }
 

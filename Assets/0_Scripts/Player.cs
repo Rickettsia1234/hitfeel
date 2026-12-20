@@ -11,6 +11,7 @@ public class Player : MovingObject
     [SerializeField] private float fallStartSpeed = 5f;
     [SerializeField] private float groundCheckHeight = 0.1f;
     [SerializeField] private LayerMask groundLayer;
+    [SerializeField] private LayerMask enemyLayer;
     [SerializeField, Range(0.01f, 0.2f)] private float decelerationTime = 0.1f;
     [SerializeField] private float pressFriction = 0f;
     [SerializeField] private float releaseFriction = 10f;
@@ -20,6 +21,46 @@ public class Player : MovingObject
     private bool isGrounded;
     private bool jumpRequested;
     private bool jumpCutRequested;
+
+    protected override void OnCollisionEnter2D(Collision2D collision)
+    {
+        base.OnCollisionEnter2D(collision);
+        HandleEnemyLayerCollision(collision);
+    }
+
+    private void OnCollisionStay2D(Collision2D collision)
+    {
+        HandleEnemyLayerCollision(collision);
+    }
+
+    protected override void OnTriggerEnter2D(Collider2D other)
+    {
+        base.OnTriggerEnter2D(other);
+        HandleEnemyLayerTrigger(other);
+    }
+
+    private void OnTriggerStay2D(Collider2D other)
+    {
+        HandleEnemyLayerTrigger(other);
+    }
+
+    private void HandleEnemyLayerCollision(Collision2D collision)
+    {
+        if (IsInLayerMask(collision.gameObject.layer, enemyLayer))
+        {
+            Vector2 hitPoint = collision.GetContact(0).point;
+            TakeDamage(contactDamage, hitPoint);
+        }
+    }
+
+    private void HandleEnemyLayerTrigger(Collider2D other)
+    {
+        if (IsInLayerMask(other.gameObject.layer, enemyLayer))
+        {
+            Vector2 hitPoint = other.ClosestPoint(col.bounds.center);
+            TakeDamage(contactDamage, hitPoint);
+        }
+    }
 
     private void Update()
     {
