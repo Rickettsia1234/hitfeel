@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D))]
@@ -7,10 +8,20 @@ public abstract class MovingObject : MonoBehaviour
     [SerializeField] protected float maxHealth;
     [SerializeField] protected HealthBarUI healthBarPrefab;
     [SerializeField] protected float healthBarOffsetY = 0.2f;
+    [SerializeField] protected float knockbackForceX = 4f;
+    [SerializeField] protected float knockbackForceY = 6f;
+    [SerializeField] protected float knockbackDuration = 0.15f;
+    [SerializeField] protected float invincibilityDuration = 1f;
+    [SerializeField, Range(0f, 1f)] protected float invincibleAlpha = 0.5f;
+    [SerializeField, Range(0f, 1f)] protected float deadAlpha = 0.5f;
+    [SerializeField] protected float contactDamage = 1f;
 
     protected float currentHealth;
     protected int facingDirection = 1;
     protected bool isDead;
+    protected bool isInvincible;
+    protected bool isKnockedBack;
+    protected int enemyLayer;
 
     protected Rigidbody2D rb;
     protected Collider2D col;
@@ -33,6 +44,7 @@ public abstract class MovingObject : MonoBehaviour
         rb.bodyType = RigidbodyType2D.Dynamic;
         rb.freezeRotation = true;
         currentHealth = maxHealth;
+        enemyLayer = LayerMask.NameToLayer("Enemy");
 
         Canvas canvas = FindFirstObjectByType<Canvas>();
         healthBar = Instantiate(healthBarPrefab, canvas.transform);
@@ -61,6 +73,44 @@ public abstract class MovingObject : MonoBehaviour
         }
     }
 
+    protected virtual void OnCollisionEnter2D(Collision2D collision)
+    {
+        HandleEnemyLayerCollision(collision);
+    }
+
+    protected virtual void OnCollisionStay2D(Collision2D collision)
+    {
+        HandleEnemyLayerCollision(collision);
+    }
+
+    protected virtual void OnTriggerEnter2D(Collider2D other)
+    {
+        HandleEnemyLayerTrigger(other);
+    }
+
+    protected virtual void OnTriggerStay2D(Collider2D other)
+    {
+        HandleEnemyLayerTrigger(other);
+    }
+
+    private void HandleEnemyLayerCollision(Collision2D collision)
+    {
+        if (collision.gameObject.layer == enemyLayer)
+        {
+            Vector2 hitPoint = collision.GetContact(0).point;
+            TakeDamage(contactDamage, hitPoint);
+        }
+    }
+
+    private void HandleEnemyLayerTrigger(Collider2D other)
+    {
+        if (other.gameObject.layer == enemyLayer)
+        {
+            Vector2 hitPoint = other.ClosestPoint(col.bounds.center);
+            TakeDamage(contactDamage, hitPoint);
+        }
+    }
+
     protected virtual void Move(float horizontalInput)
     {
         rb.linearVelocity = new Vector2(horizontalInput * moveSpeed, rb.linearVelocity.y);
@@ -85,31 +135,71 @@ public abstract class MovingObject : MonoBehaviour
         }
     }
 
-    public virtual void TakeDamage(float damage)
+    public virtual void TakeDamage(float damage, Vector2 damageSourcePosition)
     {
-        if (isDead)
+        if (isDead || isInvincible)
         {
             return;
         }
 
         currentHealth -= damage;
-        bool shouldDie = currentHealth <= 0f;
 
-        if (shouldDie)
+        if (currentHealth <= 0f)
         {
             currentHealth = 0f;
+            Die();
+            return;
         }
 
         healthBar.UpdateHealth(currentHealth);
+        StartCoroutine(KnockbackCoroutine(damageSourcePosition));
+        StartCoroutine(InvincibilityCoroutine());
+    }
 
-        if (shouldDie)
-        {
-            Die();
-        }
+    private IEnumerator KnockbackCoroutine(Vector2 damageSourcePosition)
+    {
+        isKnockedBack = true;
+
+        float offsetX = col.bounds.center.x - damageSourcePosition.x;
+        float directionX = offsetX > 0f ? 1f : (offsetX < 0f ? -1f : -facingDirection);
+        rb.linearVelocity = new Vector2(directionX * knockbackForceX, knockbackForceY);
+
+        yield return new WaitForSeconds(knockbackDuration);
+
+        isKnockedBack = false;
+    }
+
+    private IEnumerator InvincibilityCoroutine()
+    {
+        isInvincible = true;
+
+        Color color = spriteRenderer.color;
+        float originalAlpha = color.a;
+        color.a = invincibleAlpha;
+        spriteRenderer.color = color;
+
+        yield return new WaitForSeconds(invincibilityDuration);
+
+        color = spriteRenderer.color;
+        color.a = originalAlpha;
+        spriteRenderer.color = color;
+        isInvincible = false;
     }
 
     protected virtual void Die()
     {
         isDead = true;
+        StopAllCoroutines();
+
+        Destroy(healthBar.gameObject);
+        healthBar = null;
+
+        col.enabled = false;
+        rb.linearVelocity = Vector2.zero;
+        rb.simulated = false;
+
+        Color color = spriteRenderer.color;
+        color.a = deadAlpha;
+        spriteRenderer.color = color;
     }
 }

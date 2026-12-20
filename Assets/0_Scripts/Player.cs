@@ -23,6 +23,11 @@ public class Player : MovingObject
 
     private void Update()
     {
+        if (isDead)
+        {
+            return;
+        }
+
         horizontalInput = 0f;
 
         if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
@@ -48,8 +53,18 @@ public class Player : MovingObject
 
     private void FixedUpdate()
     {
+        if (isDead)
+        {
+            return;
+        }
+
         CheckGround();
-        Move(horizontalInput);
+
+        if (!isKnockedBack)
+        {
+            Move(horizontalInput);
+        }
+
         ApplyGravity();
         HandleJump();
     }
