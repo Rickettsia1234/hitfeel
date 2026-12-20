@@ -1,0 +1,140 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+public class Player : MovingObject
+{
+    [SerializeField] private float jumpForce = 8f;
+    [SerializeField, Range(0f, 1f)] private float jumpCutMultiplier = 0.5f;
+    [SerializeField] private float coyoteTime = 0.15f;
+    [SerializeField] private float riseGravity = 20f;
+    [SerializeField] private float fallGravity = 80f;
+    [SerializeField] private float fallStartSpeed = 5f;
+    [SerializeField] private float groundCheckHeight = 0.1f;
+    [SerializeField] private LayerMask groundLayer;
+    [SerializeField, Range(0.01f, 0.2f)] private float decelerationTime = 0.1f;
+    [SerializeField] private float pressFriction = 0f;
+    [SerializeField] private float releaseFriction = 10f;
+
+    private float horizontalInput;
+    private float coyoteTimer;
+    private bool isGrounded;
+    private bool jumpRequested;
+    private bool jumpCutRequested;
+
+    private void Update()
+    {
+        horizontalInput = 0f;
+
+        if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
+        {
+            horizontalInput -= 1f;
+        }
+
+        if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed)
+        {
+            horizontalInput += 1f;
+        }
+
+        if (Keyboard.current.spaceKey.wasPressedThisFrame)
+        {
+            jumpRequested = true;
+        }
+
+        if (Keyboard.current.spaceKey.wasReleasedThisFrame)
+        {
+            jumpCutRequested = true;
+        }
+    }
+
+    private void FixedUpdate()
+    {
+        CheckGround();
+        Move(horizontalInput);
+        ApplyGravity();
+        HandleJump();
+    }
+
+    private void CheckGround()
+    {
+        Vector2 boxCenter = new Vector2(col.bounds.center.x, col.bounds.min.y);
+        Vector2 boxSize = new Vector2(col.bounds.size.x * 0.9f, groundCheckHeight);
+        isGrounded = Physics2D.OverlapBox(boxCenter, boxSize, 0f, groundLayer) != null;
+
+        if (isGrounded && rb.linearVelocity.y <= 0.01f)
+        {
+            coyoteTimer = coyoteTime;
+        }
+        else
+        {
+            coyoteTimer -= Time.fixedDeltaTime;
+        }
+    }
+
+    protected override void Move(float horizontalInput)
+    {
+        float targetSpeed = horizontalInput * moveSpeed;
+        float nextSpeedX = rb.linearVelocity.x;
+
+        if (horizontalInput != 0f)
+        {
+            nextSpeedX = Mathf.MoveTowards(targetSpeed, 0f, pressFriction * Time.fixedDeltaTime);
+        }
+        else
+        {
+            float rate = (moveSpeed / decelerationTime) + releaseFriction;
+            nextSpeedX = Mathf.MoveTowards(nextSpeedX, 0f, rate * Time.fixedDeltaTime);
+        }
+
+        rb.linearVelocity = new Vector2(nextSpeedX, rb.linearVelocity.y);
+        UpdateFacing(horizontalInput);
+    }
+
+    private void ApplyGravity()
+    {
+        float nextSpeedY = rb.linearVelocity.y;
+
+        if (isGrounded && nextSpeedY <= 0f)
+        {
+            nextSpeedY = 0f;
+        }
+        else if (nextSpeedY > 0f)
+        {
+            nextSpeedY -= riseGravity * Time.fixedDeltaTime;
+
+            if (nextSpeedY <= 0f)
+            {
+                nextSpeedY = -fallStartSpeed;
+            }
+        }
+        else
+        {
+            nextSpeedY -= fallGravity * Time.fixedDeltaTime;
+        }
+
+        rb.linearVelocity = new Vector2(rb.linearVelocity.x, nextSpeedY);
+    }
+
+    private void HandleJump()
+    {
+        if (jumpRequested)
+        {
+            if (coyoteTimer > 0f)
+            {
+                rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
+                coyoteTimer = 0f;
+            }
+
+            jumpRequested = false;
+        }
+
+        if (jumpCutRequested)
+        {
+            if (rb.linearVelocity.y > 0f)
+            {
+                rb.linearVelocity = new Vector2(rb.linearVelocity.x, rb.linearVelocity.y * jumpCutMultiplier);
+            }
+
+            jumpCutRequested = false;
+        }
+    }
+}
